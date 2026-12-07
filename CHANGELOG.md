@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-07
+
+### Added
+- Opt-in local snapshot evaluation (`localEval`) using a project API token (`rf_...`) against `GET /api/v1/snapshot` with `ETag` / `304 Not Modified` polling, last-known-snapshot resilience, cold-start remote fallback, `ready()` / `close()` lifecycle methods, and default-on aggregated hit reporting (`POST /api/v1/snapshot/hits`, opt-out via `reportHits: false`).
+
 ## [1.4.1] - 2026-11-11
 
 ### Added
