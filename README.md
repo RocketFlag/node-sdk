@@ -139,6 +139,26 @@ evicts the least recently used one when it is full. Change the cap with
 const rocketflag = createRocketflagClient(undefined, undefined, { ttlSeconds: 300, maxEntries: 50_000 });
 ```
 
+## Local Evaluation (Teams+)
+
+For zero-latency in-memory evaluation and resilience during network blips, pass a project API token (`rf_...`) in `localEval`:
+
+```js
+const rocketflag = createRocketflagClient("v1", undefined, {
+  localEval: {
+    token: process.env.ROCKETFLAG_TOKEN,
+    environment: "prod",
+    // reportHits: false, // aggregated hit reporting is on by default
+  },
+});
+
+await rocketflag.ready();
+const flag = await rocketflag.getFlag("IFldMzqP5jtv9wAL", { targetingKey: user.id, plan: "pro" });
+
+// On shutdown:
+await rocketflag.close();
+```
+
 ## Error Handling
 
 The SDK can throw the following errors:

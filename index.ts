@@ -1,5 +1,16 @@
 import { APIError, InvalidResponseError, NetworkError } from "./errors.js";
+import { LocalEvaluator, type LocalEvalOptions } from "./local.js";
 import { validateFlag } from "./validateFlag.js";
+
+export type {
+  AudienceCondition,
+  AudienceRule,
+  AudienceSnapshot,
+  LocalEvalOptions,
+  ProjectSnapshot,
+  SnapshotEnvironment,
+  SnapshotFlag,
+} from "./local.js";
 
 const GET_METHOD = "GET";
 const DEFAULT_API_URL = "https://api.rocketflag.app";
@@ -41,6 +52,10 @@ export interface CacheOptions {
    * used entry is evicted. Defaults to 10,000.
    */
   maxEntries?: number;
+  /**
+   * Opt-in local snapshot evaluation using a project API token (Teams+).
+   */
+  localEval?: LocalEvalOptions;
 }
 
 export interface CallOptions {
@@ -51,6 +66,8 @@ export interface CallOptions {
 
 export interface RocketFlagClient {
   getFlag: (flagId: string, context?: UserContext, options?: CallOptions) => Promise<FlagStatus>;
+  ready: () => Promise<void>;
+  close: () => Promise<void>;
 }
 
 type CacheEntry = { flag: FlagStatus; expiresAt: number };
@@ -68,6 +85,7 @@ const createRocketflagClient = (
   // A Map iterates in insertion order, so re-inserting on every hit keeps the
   // least recently used entry first.
   const cache: Map<string, CacheEntry> = new Map();
+  const localEvaluator = cacheOptions.localEval ? new LocalEvaluator(apiUrl, cacheOptions.localEval) : null;
 
   const getFlag = async (flagId: string, userContext: UserContext = {}, options: CallOptions = {}): Promise<FlagStatus> => {
     if (!flagId) {
@@ -90,6 +108,15 @@ const createRocketflagClient = (
       }
       if (key === "env" && (typeof value !== "string" || !ENV_REGEX.test(value))) {
         throw new Error(`env values may only contain letters, numbers, hyphens and underscores. Invalid value for env: ${value}`);
+      }
+    }
+
+    if (localEvaluator) {
+      if (localEvaluator.hasSnapshot()) {
+        return localEvaluator.evaluate(flagId, userContext);
+      }
+      if (!localEvaluator.fallbackToRemote) {
+        throw new NetworkError("Local snapshot is not ready");
       }
     }
 
@@ -152,7 +179,19 @@ const createRocketflagClient = (
     return response;
   };
 
-  return { getFlag };
+  const ready = async (): Promise<void> => {
+    if (localEvaluator) {
+      await localEvaluator.ready();
+    }
+  };
+
+  const close = async (): Promise<void> => {
+    if (localEvaluator) {
+      await localEvaluator.close();
+    }
+  };
+
+  return { getFlag, ready, close };
 };
 
 export default createRocketflagClient;
